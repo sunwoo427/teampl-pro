@@ -1,142 +1,124 @@
-# Teampl
+# Teampl 개발 가이드
 
-대학 팀 프로젝트(팀플) 협업을 위한 올인원 웹 플랫폼입니다. 태스크 관리, AI 기반 업무 분배/평가, 실시간 채팅·화상통화, 공유 드라이브, 투표, 일정 관리를 하나의 서비스에서 제공합니다.
+[← 프로젝트 소개와 핵심 구현](../README.md) · [로컬 실행](#로컬-실행) · [환경 변수](#환경-변수) · [폴더 구조](#폴더-구조) · [운영 빌드](#운영-빌드)
 
-## 목차
+## 로컬 실행
 
-- [주요 기능](#주요-기능)
-- [기술 스택](#기술-스택)
-- [아키텍처](#아키텍처)
-- [폴더 구조](#폴더-구조)
-- [시작하기](#시작하기)
-- [환경 변수](#환경-변수)
-- [배포](#배포)
-- [기여자](#기여자)
-
-## 주요 기능
-
-### 태스크 관리
-- 칸반 보드(TODO → 진행중 → 검수중 → 완료) 기반 워크플로우
-- 우선순위(high/medium/low), 마감일 관리
-- 산출물 파일 제출 및 팀원 승인(Approval) 플로우
-- 태스크별 댓글(익명 옵션 포함)
-
-### AI 어시스턴트 (OpenAI GPT-4o / GPT-4o-mini)
-- 프로젝트 주제와 팀원 수만 입력하면 단계(Stage)와 세부 태스크를 자동 생성·배분
-- 최종 결과 보고서를 AI가 채점(0~100점)하고 강점/약점/총평을 제공
-- 팀원별 기여도를 담당 태스크 비율(%)로 표시
-
-### 실시간 협업
-- Socket.io 기반 프로젝트 채팅 / 1:1 채팅, 타이핑 인디케이터
-- WebRTC 기반 1:1 및 그룹 음성·영상 통화 (시그널링 서버 직접 구현)
-- 태스크·일정 변경 등 실시간 알림 브로드캐스트
-
-### 그 외
-- 공유 드라이브: 폴더 계층 구조, 파일 업로드, KT Cloud Object Storage(S3 호환) 연동
-- 투표(익명/복수선택 옵션), 팀 일정 캘린더
-- 마감 D-1/D-3 자동 알림(cron) + 웹 푸시 알림
-- 이메일 인증 기반 회원가입/비밀번호 재설정
-- FREE/PRO 플랜 구분 및 구독 페이월 UI
-
-## 기술 스택
-
-| 영역 | 스택 |
-| --- | --- |
-| Frontend | React 18, TypeScript, Vite, MUI, Radix UI, TailwindCSS, React Router, Socket.io-client, react-dnd, recharts |
-| Backend | Node.js, Express 5, TypeScript, Prisma ORM, Socket.io, JWT, bcrypt, node-cron, web-push, nodemailer |
-| Database | PostgreSQL |
-| AI | OpenAI API (GPT-4o, GPT-4o-mini) |
-| Storage | KT Cloud Object Storage (AWS S3 SDK 호환) |
-| Infra | Docker, Docker Compose(dev/prod 분리), Nginx |
-
-## 아키텍처
-
-```
-                        ┌────────────────────────┐
-  브라우저  ──(80)──▶   │   Nginx (frontend 컨테이너)  │
-                        │  ├─ /            → 정적 파일(React 빌드) │
-                        │  ├─ /api/*       → 프록시 ─┐            │
-                        │  └─ /socket.io/* → 프록시 ─┤            │
-                        └─────────────────────────┼──────────────┘
-                                                   ▼
-                                     ┌────────────────────────┐
-                                     │  Backend (Express + Socket.io) │
-                                     │  ├─ REST API (/api/**)        │
-                                     │  ├─ WebSocket (채팅/통화 시그널링) │
-                                     │  ├─ Cron (마감 알림)            │
-                                     │  └─ OpenAI / KT Cloud 연동      │
-                                     └─────────────┬──────────────┘
-                                                   ▼
-                                          ┌─────────────────┐
-                                          │  PostgreSQL (Prisma) │
-                                          └─────────────────┘
-```
-
-개발 환경(`docker-compose.yml`)에서는 프론트(Vite dev server, 5173)와 백엔드(8080)가 각각 독립된 포트로 열려 있고, 운영 환경(`docker-compose.prod.yml`)에서는 프론트 컨테이너 안의 Nginx가 정적 파일 서빙과 API/WebSocket 프록시를 함께 담당해 단일 진입점으로 서비스합니다.
-
-## 폴더 구조
-
-```
-teampl/
-├── teampl/            # 프론트엔드 (React + Vite)
-│   └── src/app/
-│       ├── api/        # axios 기반 API 클라이언트
-│       ├── components/ # 공통 컴포넌트 (ui/ 는 shadcn 스타일 프리미티브)
-│       ├── context/     # Auth/Chat/Call/DarkMode 등 전역 상태
-│       └── pages/       # 라우트 단위 페이지
-├── teampl-back/        # 백엔드 (Express + Prisma)
-│   ├── prisma/          # 스키마 및 시드 데이터
-│   └── src/
-│       ├── modules/     # 도메인별 controller/service (auth, tasks, ai, chat, drive, votes 등)
-│       ├── middlewares/ # 인증, 유효성 검사, 에러 핸들링
-│       └── main.ts      # Express 앱 & Socket.io 서버 엔트리포인트
-├── docker-compose.yml       # 개발용
-└── docker-compose.prod.yml  # 운영용
-```
-
-## 시작하기
-
-### 요구 사항
-- Docker & Docker Compose
-
-### 개발 환경 실행
+Docker와 Docker Compose를 준비한 뒤 아래 명령으로 저장소를 내려받습니다.
 
 ```bash
-git clone <repo-url>
-cd teampl
-# teampl-back/.env 파일을 아래 "환경 변수" 표를 참고해 직접 생성
+git clone https://github.com/sunwoo427/teampl-pro.git
+cd teampl-pro/teampl
+```
+
+1. [docker-compose.yml](docker-compose.yml)과 같은 폴더에 `.env` 파일을 만듭니다. 클론한 위치를 기준으로 `teampl-pro/teampl/.env`입니다.
+2. 아래 [환경 변수](#환경-변수)를 참고해 인증 키와 사용할 외부 서비스의 값을 입력합니다.
+3. 같은 폴더에서 실행합니다.
+
+```bash
 docker compose up --build
 ```
 
-- 프론트엔드: http://localhost:5173
-- 백엔드 API: http://localhost:8080
-- 최초 실행 시 컨테이너 내부에서 `prisma generate → prisma db push → prisma db seed`가 자동 수행됩니다.
+| 서비스 | 개발 환경 주소 |
+| --- | --- |
+| React · Vite | [localhost:5173](http://localhost:5173) |
+| Express API | [localhost:8080/api](http://localhost:8080/api) |
+| PostgreSQL | `localhost:5432` |
+
+백엔드 컨테이너는 시작할 때 Prisma 클라이언트 생성, 스키마 동기화, [시드 데이터](teampl-back/prisma/seed.js) 등록을 순서대로 실행합니다. 데이터베이스 준비 전에 백엔드가 종료되면 `docker compose logs backend`로 원인을 확인하고 DB가 준비된 뒤 `docker compose up backend`로 다시 시작합니다.
+
+종료할 때는 같은 폴더에서 `docker compose down`을 실행합니다.
 
 ## 환경 변수
 
-`teampl-back/.env` 기준 (docker-compose.yml 참고):
+Compose가 `.env`의 값을 읽어 컨테이너에 전달합니다. 실제 키와 비밀번호는 저장소에 커밋하지 않습니다.
 
-| 변수 | 설명 |
-| --- | --- |
-| `DATABASE_URL` | PostgreSQL 연결 문자열 |
-| `JWT_SECRET` | JWT 서명 키 |
-| `FRONTEND_URL` | CORS 허용 프론트엔드 주소 |
-| `OPENAI_API_KEY` | AI 태스크 분할/평가 기능용 |
-| `MS_CLIENT_ID` / `MS_CLIENT_SECRET` / `MS_REDIRECT_URI` | MS OAuth 연동용 |
-| `KT_CLOUD_ENDPOINT` / `KT_CLOUD_ACCESS_KEY` / `KT_CLOUD_SECRET_KEY` / `KT_CLOUD_BUCKET` / `KT_CLOUD_REGION` | 공유 드라이브 파일 스토리지 |
-| `EMAIL_USER` / `EMAIL_PASS` | 회원가입/비밀번호 재설정 인증 메일 발송 |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | 웹 푸시 알림 |
+| 용도 | 변수 | 설정 안내 |
+| --- | --- | --- |
+| 인증 | `JWT_SECRET` | 환경마다 별도의 임의 서명 키 사용 |
+| 데이터베이스 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | 개발용 기본값 변경 시 지정 |
+| AI | `OPENAI_API_KEY` | 서버 초기화 및 과제 분할·보고서 평가 |
+| 이메일 | `EMAIL_USER`, `EMAIL_PASS` | 가입 인증 및 비밀번호 재설정 |
+| Microsoft 로그인 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_REDIRECT_URI` | OAuth 앱 설정 |
+| 파일 업로드 | `KT_CLOUD_ENDPOINT`, `KT_CLOUD_REGION`, `KT_CLOUD_BUCKET`, `KT_CLOUD_ACCESS_KEY`, `KT_CLOUD_SECRET_KEY` | 공유 드라이브 및 과제 산출물 |
+| 웹 푸시 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | 운영 Compose에서 전달 |
 
-## 배포
+개발용 Compose는 `DATABASE_URL`을 DB 설정값으로 조합하고 `FRONTEND_URL`을 `http://localhost:5173`으로 지정합니다. 개발 구성에는 TLS 인증서 검증을 끄는 설정과 테스트 계정이 포함되므로 로컬 개발에만 사용합니다.
 
-`docker-compose.prod.yml` + `Dockerfile.prod`를 사용해 프론트엔드는 Nginx로 정적 서빙, 백엔드는 Node 프로세스로 별도 컨테이너에서 구동됩니다.
+## 폴더 구조
+
+```text
+teampl-pro/
+├── README.md                    프로젝트 소개
+└── teampl/                      Compose 실행 위치
+    ├── docs/                    README 배너
+    ├── teampl/src/app/          React 프론트엔드
+    │   ├── api/                 HTTP 클라이언트
+    │   ├── components/          공통 UI
+    │   ├── context/             인증, 채팅, 통화 상태
+    │   └── pages/               라우트별 화면
+    ├── teampl-back/
+    │   ├── prisma/              스키마와 시드 데이터
+    │   └── src/
+    │       ├── modules/         기능별 API와 서비스
+    │       ├── middlewares/     인증, 검증, 오류 처리
+    │       └── main.ts          Express 및 Socket.IO 진입점
+    ├── docker-compose.yml
+    └── docker-compose.prod.yml
+```
+
+## 운영 빌드
+
+[프론트엔드 Dockerfile](teampl/Dockerfile.prod)은 React를 빌드한 뒤 Nginx 이미지에 정적 파일과 설정을 복사합니다. [운영 Compose](docker-compose.prod.yml)는 호스트의 5173번 포트를 Nginx의 80번 포트에 연결합니다.
+
+> [!IMPORTANT]
+> `nginx.conf`는 Git에서 제외되어 있습니다. 새로 클론했다면 Compose 실행 위치에서 `teampl/nginx.conf`를 먼저 준비하세요.
+
+<details>
+<summary><strong>Nginx 설정 예시 보기</strong></summary>
+
+```nginx
+server {
+    listen 80;
+    server_name _;
+    client_max_body_size 100M;
+
+    # 프론트엔드 정적 파일 서빙
+    location / {
+        root   /usr/share/nginx/html;
+        index  index.html index.htm;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # API 요청을 백엔드로 프록시 (CORS 우회 및 포트 단일화)
+    location /api/ {
+        proxy_pass http://backend:8080/api/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_cache_bypass $http_upgrade;
+    }
+
+    # Socket.io 요청을 백엔드로 프록시
+    location /socket.io/ {
+        proxy_pass http://backend:8080/socket.io/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+```
+
+</details>
+
+외부에 공개하기 전에 운영 Compose의 `FRONTEND_URL`과 DB 접속 정보를 배포 환경에 맞게 변경하고, DB 포트 공개 범위와 HTTPS 설정을 확인하세요.
 
 ```bash
 docker compose -f docker-compose.prod.yml up --build -d
 ```
-
-## 기여자
-
-- philip107-jo
-- sunwoo427
-- ssh09140-bot
