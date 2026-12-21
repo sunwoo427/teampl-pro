@@ -100,8 +100,8 @@ flowchart TB
 
 ## 기여자
 
-| [![philip107-jo](https://github.com/philip107-jo.png?size=80)](https://github.com/philip107-jo) | [![sunwoo427](https://github.com/sunwoo427.png?size=80)](https://github.com/sunwoo427) | [![ssh09140-bot](https://github.com/ssh09140-bot.png?size=80)](https://github.com/ssh09140-bot) |
+| [![philip107-jo](https://github.com/philip107-jo.png?size=80)](https://github.com/philip107-jo) | [![sunwoo427](https://github.com/sunwoo427.png?size=80)](https://github.com/sunwoo427) | [![ssh09140](https://github.com/ssh09140.png?size=80)](https://github.com/ssh09140) |
 | :---: | :---: | :---: |
-| [philip107-jo](https://github.com/philip107-jo) | [sunwoo427](https://github.com/sunwoo427) | [ssh09140-bot](https://github.com/ssh09140-bot) |
+| [philip107-jo](https://github.com/philip107-jo) | [sunwoo427](https://github.com/sunwoo427) | [ssh09140](https://github.com/ssh09140) |
 
 [개발 환경 설정 및 배포 가이드 →](teampl/README.md)
